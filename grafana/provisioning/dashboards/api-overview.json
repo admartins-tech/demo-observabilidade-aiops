@@ -4,6 +4,7 @@
   "schemaVersion": 39,
   "version": 1,
   "refresh": "10s",
+  "time": { "from": "now-15m", "to": "now" },
   "panels": [
     {
       "id": 1,
@@ -13,7 +14,7 @@
       "targets": [
         {
           "datasource": "Prometheus",
-          "expr": "sum(otel_api_requisicoes_total_total)",
+          "expr": "sum(otel_api_requisicoes_total)",
           "legendFormat": "Total"
         }
       ]
@@ -26,7 +27,7 @@
       "targets": [
         {
           "datasource": "Prometheus",
-          "expr": "sum(otel_api_erros_total_total)",
+          "expr": "sum(otel_api_erros_total)",
           "legendFormat": "Erros"
         }
       ]
@@ -39,7 +40,7 @@
       "targets": [
         {
           "datasource": "Prometheus",
-          "expr": "rate(otel_api_requisicoes_total_total[1m])",
+          "expr": "sum by (endpoint) (rate(otel_api_requisicoes_total[1m]))",
           "legendFormat": "{{ endpoint }}"
         }
       ]
@@ -52,20 +53,58 @@
       "targets": [
         {
           "datasource": "Prometheus",
-          "expr": "histogram_quantile(0.95, rate(otel_api_latencia_ms_bucket[1m]))",
+          "expr": "histogram_quantile(0.95, sum by (le, endpoint) (rate(otel_api_latencia_ms_milliseconds_bucket[5m])))",
           "legendFormat": "p95"
         }
       ]
     },
     {
       "id": 5,
-      "type": "logs",
+      "type": "table",
       "title": "Logs da Aplicação",
       "gridPos": { "x": 0, "y": 12, "w": 24, "h": 8 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
       "targets": [
         {
-          "datasource": "Loki",
-          "expr": "{exporter=\"OTLP\"}"
+          "refId": "A",
+          "queryType": "range",
+          "expr": "{job=\"api-observabilidade\"} | json"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "id": true
+            },
+            "renameByName": {
+              "Time": "timestamp",
+              "body": "mensagem",
+              "level": "nivel",
+              "service_name": "servico",
+              "traceid": "trace_id"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Logs por Nível (1m)",
+      "gridPos": { "x": 0, "y": 20, "w": 24, "h": 8 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "range",
+          "expr": "sum by (level) (count_over_time({job=\"api-observabilidade\"} | json [1m]))",
+          "legendFormat": "{{level}}"
         }
       ]
     }
