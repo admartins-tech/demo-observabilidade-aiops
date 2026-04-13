@@ -13,7 +13,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
     depends_on:
       otel-collector:
-        condition: service_healthy
+        condition: service_started
     networks:
       - observabilidade
     restart: unless-stopped
@@ -32,11 +32,6 @@ services:
       - "8889:8889"    # Prometheus scrape endpoint
       - "13133:13133"  # Health check
       - "55679:55679"  # zPages (debug)
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:13133/"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
     networks:
       - observabilidade
     restart: unless-stopped

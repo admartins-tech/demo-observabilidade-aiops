@@ -69,9 +69,6 @@ docker compose ps
 
 ## Gerando dados de exemplo
 
-```bash
-# Processar alguns pedidos
-for i in $(seq 1 20); do curl -s http://localhost:8000/pedido/$i; done
 
 # Gerar carga maior de uma vez
 curl "http://localhost:8000/carga?quantidade=50"
