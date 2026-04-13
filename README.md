@@ -40,6 +40,23 @@ coletados pelo **OTel Collector** e visualizados em **Grafana / Jaeger / Prometh
 
 ---
 
+## Configuração (arquivo `.env`)
+
+Crie um `.env` na raiz do projeto com suas credenciais (obrigatório para notificações):
+
+```bash
+# Webhook do Slack para alertas automáticos do Prometheus
+SLACK_WEBHOOK_URL=https://hooks.slack.com/services/XXX/YYY/ZZZ
+
+# Bot token e canal para script de notificação manual (opcional)
+SLACK_BOT_TOKEN=xoxb-seu-token
+SLACK_CHANNEL_ID=seu-channel-id
+```
+
+> **Como obter o webhook:** [Tutorial Slack Webhooks](https://api.slack.com/messaging/webhooks)
+
+---
+
 ## Como executar
 
 ```bash
@@ -69,6 +86,9 @@ docker compose ps
 
 ## Gerando dados de exemplo
 
+```bash
+# Processar alguns pedidos
+./gerar_pedidos.sh
 
 # Gerar carga maior de uma vez
 curl "http://localhost:8000/carga?quantidade=50"
@@ -83,6 +103,7 @@ curl "http://localhost:8000/carga?quantidade=50"
 | Grafana | http://localhost:3000 | anônimo (sem login) |
 | Jaeger  | http://localhost:16686 | — |
 | Prometheus | http://localhost:9090 | — |
+| Alertmanager | http://localhost:9093 | — |
 | OTel zPages | http://localhost:55679/debug/tracez | — |
 | OTel Health | http://localhost:13133 | — |
 
@@ -96,6 +117,8 @@ observabilidade/
 │   ├── main.py                   # Aplicação FastAPI instrumentada
 │   ├── requirements.txt          # Dependências Python
 │   └── Dockerfile
+├── alertmanager/
+│   └── alertmanager.yml          # Config: roteamento de alertas para Slack
 ├── grafana/
 │   └── provisioning/
 │       ├── datasources/
@@ -104,8 +127,11 @@ observabilidade/
 │           ├── dashboards.yaml   # Provisionamento automático
 │           └── api-overview.json # Dashboard pré-configurado
 ├── otel-collector-config.yaml    # Pipeline do coletor
-├── prometheus.yaml               # Scrape config
-└── docker-compose.yaml           # Stack completa
+├── prometheus.yaml               # Scrape config (targets do OTel e interno)
+├── prometheus-alerts.yml         # Regras de alerta (3 alertas de exemplo)
+├── docker-compose.yaml           # Stack completa com 7 serviços
+├── .env                          # Credenciais (SLACK_WEBHOOK_URL, etc)
+└── README.md                      # Este arquivo
 ```
 
 ---
@@ -136,3 +162,72 @@ Logs estruturados enviados via OTLP ao Collector e armazenados no Loki.
 ```bash
 docker compose down -v   # -v remove os volumes (dados do Prometheus e Grafana)
 ```
+
+---
+
+## Notificação no Slack
+
+Script pronto para envio de alerta:
+
+```bash
+./notificar_slack.sh "🚨 Falha detectada no endpoint /pedido"
+```
+
+Configuração necessária (Bot Token do Slack):
+
+```bash
+# no arquivo .env
+SLACK_BOT_TOKEN=xoxb-seu-token
+SLACK_CHANNEL_ID=D015W3G8S1K
+```
+
+Exemplo completo:
+
+```bash
+set -a
+source .env
+set +a
+./notificar_slack.sh "✅ Teste de alerta da stack de observabilidade"
+```
+
+### Alertmanager → Slack
+
+Para enviar alertas automáticos do Prometheus para Slack via Alertmanager, configure o webhook no `.env`:
+
+```bash
+# no arquivo .env
+SLACK_WEBHOOK_URL=https://hooks.slack.com/services/XXX/YYY/ZZZ
+```
+
+Após configurar, simplesmente suba o stack normalmente:
+
+```bash
+docker compose up -d
+```
+
+O docker-compose automaticamente:
+1. Lê a variável `SLACK_WEBHOOK_URL` do `.env`
+2. Renderiza o arquivo de config do Alertmanager com `awk`
+3. Inicia o Alertmanager com o webhook configurado
+
+Validar que funciona:
+```bash
+# Verificar se Alertmanager está saudável
+docker compose ps alertmanager
+
+# Ver logs de carregamento de config
+docker logs alertmanager | grep "Completed loading"
+
+# Testar acesso ao Alertmanager
+curl -s http://localhost:9093/-/ready
+```
+
+Arquivos usados:
+- `alertmanager/alertmanager.yml` – template com placeholder `${SLACK_WEBHOOK_URL}`
+- `prometheus-alerts.yml` – regras de alerta
+- `prometheus.yaml` – configuração que aponta para o Alertmanager
+
+Alertas configurados:
+- `ApiErrosDetectados` – dispara quando taxa de erros > 0
+- `ApiLatenciaP95Alta` – dispara quando latência p95 > 500ms
+- `SemRequisicoesNaApi` – alerta informativo quando API inativa

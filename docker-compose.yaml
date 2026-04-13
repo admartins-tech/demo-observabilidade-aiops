@@ -55,6 +55,7 @@ services:
     container_name: prometheus
     volumes:
       - ./prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus-alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus_data:/prometheus
     ports:
       - "9090:9090"
@@ -62,7 +63,27 @@ services:
       - observabilidade
     restart: unless-stopped
 
-  # ── 5. Loki (armazenamento de logs) ─────────────────────────
+  # ── 5. Alertmanager (roteamento de alertas) ────────────────
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    container_name: alertmanager
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        awk -v url="$SLACK_WEBHOOK_URL" '{gsub(/\$\{SLACK_WEBHOOK_URL\}/, url); print}' /etc/alertmanager/template.yml > /tmp/alertmanager.yml
+        exec /bin/alertmanager --config.file=/tmp/alertmanager.yml
+    environment:
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/template.yml:ro
+    ports:
+      - "9093:9093"
+    networks:
+      - observabilidade
+    restart: unless-stopped
+
+  # ── 6. Loki (armazenamento de logs) ─────────────────────────
   loki:
     image: grafana/loki:3.0.0
     container_name: loki
@@ -73,7 +94,7 @@ services:
       - observabilidade
     restart: unless-stopped
 
-  # ── 6. Grafana (dashboards unificados) ──────────────────────
+  # ── 7. Grafana (dashboards unificados) ──────────────────────
   grafana:
     image: grafana/grafana:10.4.2
     container_name: grafana
@@ -88,6 +109,7 @@ services:
       - "3000:3000"
     depends_on:
       - prometheus
+      - alertmanager
       - loki
       - jaeger
     networks:
