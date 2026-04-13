@@ -1,2 +1,7 @@
 venv/
 bin/
+lib/
+pyvenv.cfg
+__pycache__/
+*.pyc
+*.pyo
