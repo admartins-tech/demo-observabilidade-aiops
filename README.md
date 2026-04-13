@@ -7,6 +7,8 @@ coletados pelo **OTel Collector** e visualizados em **Grafana / Jaeger / Prometh
 
 ## Arquitetura
 
+![Diagrama de arquitetura](docs/arquitetura.png)
+
 ```
 ┌─────────────────┐   OTLP/gRPC    ┌──────────────────────┐
 │  API Python      │ ─────────────► │  OTel Collector       │
