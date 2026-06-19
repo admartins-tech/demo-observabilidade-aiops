@@ -63,6 +63,13 @@ erros_counter = meter.create_counter(
     unit="1",
 )
 
+# Métrica nova criada para demonstrar AIOps aplicado a fluxo crítico
+fluxo_degradado_counter = meter.create_counter(
+    name="cliente.fluxo.degradado.total",
+    description="Total de degradações detectadas no fluxo crítico do cliente",
+    unit="1",
+)
+
 # ─────────────────────────────────────────────
 # Logs
 # ─────────────────────────────────────────────
@@ -101,7 +108,6 @@ def processar_pedido(pedido_id: int):
         span.set_attribute("pedido.id", pedido_id)
         logger.info(f"Iniciando processamento do pedido {pedido_id}")
 
-        # Simula validação
         with tracer.start_as_current_span("validar-pedido"):
             time.sleep(random.uniform(0.01, 0.05))
             if pedido_id <= 0:
@@ -109,15 +115,13 @@ def processar_pedido(pedido_id: int):
                 logger.error(f"Pedido inválido: id={pedido_id}")
                 raise HTTPException(status_code=400, detail="ID de pedido inválido")
 
-        # Simula persistência
         with tracer.start_as_current_span("persistir-pedido"):
             time.sleep(random.uniform(0.05, 0.15))
-            if random.random() < 0.1:          # 10 % de falha simulada
+            if random.random() < 0.1:
                 erros_counter.add(1, {"endpoint": "/pedido", "tipo": "persistencia"})
                 logger.error("Falha simulada ao persistir pedido")
                 raise HTTPException(status_code=500, detail="Erro interno ao salvar pedido")
 
-        # Simula notificação
         with tracer.start_as_current_span("notificar-cliente"):
             time.sleep(random.uniform(0.01, 0.03))
 
@@ -132,6 +136,96 @@ def processar_pedido(pedido_id: int):
             "pedido_id": pedido_id,
             "status": "processado",
             "latencia_ms": round(latencia, 2),
+        }
+
+
+@app.get("/cliente/fluxo")
+def fluxo_cliente(degradado: bool = False):
+    """
+    Simula um fluxo crítico de cliente para demonstrar Observabilidade + AIOps.
+
+    Cenário:
+    - Fluxo de contratação de plano em telecom.
+    - Quando degradado=true, gera métrica própria, log de erro e trace com atributos.
+    """
+    inicio = time.time()
+
+    with tracer.start_as_current_span("fluxo-cliente-telecom") as span:
+        span.set_attribute("cliente.segmento", "telecom")
+        span.set_attribute("fluxo.nome", "contratacao-plano")
+        span.set_attribute("fluxo.degradado", degradado)
+
+        logger.info("Iniciando fluxo crítico de contratação de plano")
+        requisicoes_counter.add(1, {"endpoint": "/cliente/fluxo", "metodo": "GET"})
+
+        with tracer.start_as_current_span("validar-cliente") as validar_span:
+            validar_span.set_attribute("etapa", "validar-cliente")
+            time.sleep(0.05)
+
+        with tracer.start_as_current_span("consultar-elegibilidade") as elegibilidade_span:
+            elegibilidade_span.set_attribute("etapa", "consultar-elegibilidade")
+            time.sleep(0.08)
+
+        with tracer.start_as_current_span("ativar-plano") as ativar_span:
+            ativar_span.set_attribute("etapa", "ativar-plano")
+
+            if degradado:
+                time.sleep(0.6)
+
+                latencia = (time.time() - inicio) * 1000
+
+                fluxo_degradado_counter.add(1, {
+                    "fluxo": "contratacao-plano",
+                    "severidade": "warning",
+                })
+
+                erros_counter.add(1, {
+                    "endpoint": "/cliente/fluxo",
+                    "tipo": "degradacao-fluxo-cliente",
+                })
+
+                latencia_histogram.record(latencia, {"endpoint": "/cliente/fluxo"})
+
+                logger.error(
+                    "AIOPS_SIGNAL: Degradação detectada no fluxo crítico de contratação de plano"
+                )
+
+                span.set_attribute("aiops.sinal", "erro+latencia")
+                span.set_attribute("aiops.recomendacao", "acionar-mini-agente")
+                span.set_attribute("fluxo.latencia_ms", latencia)
+
+                return {
+                    "status": "degradado",
+                    "fluxo": "contratacao-plano",
+                    "latencia_ms": round(latencia, 2),
+                    "sinais_gerados": [
+                        "metric: cliente.fluxo.degradado.total",
+                        "metric: api.erros.total",
+                        "metric: api.latencia.ms",
+                        "log: AIOPS_SIGNAL",
+                        "trace: fluxo-cliente-telecom",
+                    ],
+                    "aiops_hint": "Executar mini agente para classificar incidente e recomendar ação",
+                }
+
+            time.sleep(0.08)
+
+        latencia = (time.time() - inicio) * 1000
+        latencia_histogram.record(latencia, {"endpoint": "/cliente/fluxo"})
+
+        logger.info(f"Fluxo crítico concluído com sucesso em {latencia:.2f} ms")
+        span.set_attribute("fluxo.latencia_ms", latencia)
+
+        return {
+            "status": "ok",
+            "fluxo": "contratacao-plano",
+            "latencia_ms": round(latencia, 2),
+            "sinais_gerados": [
+                "metric: api.requisicoes.total",
+                "metric: api.latencia.ms",
+                "log: fluxo concluído",
+                "trace: fluxo-cliente-telecom",
+            ],
         }
 
 
