@@ -1,24 +1,16 @@
 import os
-import json
-import httpx
 
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+from openai import OpenAI
+
+client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 
-def chamar_ia(contexto: dict) -> str:
-    if not OPENAI_API_KEY:
-        return "OPENAI_API_KEY não configurada."
+SYSTEM_PROMPT = """
+Você é um especialista em AIOps, Observabilidade e SRE.
 
-    prompt = f"""
-Você é um especialista em AIOps e SRE.
+Analise incidentes de forma objetiva.
 
-Analise o incidente abaixo.
-
-Contexto:
-
-{json.dumps(contexto, ensure_ascii=False, indent=2)}
-
-Responda exatamente neste formato:
+Sempre responda exatamente neste formato:
 
 SEVERIDADE:
 CAUSA PROVÁVEL:
@@ -27,31 +19,21 @@ AÇÃO RECOMENDADA:
 AUTOMAÇÃO SUGERIDA:
 """
 
-    payload = {
-        "model": "gpt-4o-mini",
-        "messages": [
+
+def chamar_ia(contexto: dict) -> str:
+    resposta = client.chat.completions.create(
+        model="gpt-4o-mini",
+        temperature=0.2,
+        messages=[
             {
                 "role": "system",
-                "content": "Você é um especialista em observabilidade, OpenTelemetry, Prometheus, Grafana e SRE."
+                "content": SYSTEM_PROMPT,
             },
             {
                 "role": "user",
-                "content": prompt
-            }
+                "content": str(contexto),
+            },
         ],
-        "temperature": 0.2
-    }
-
-    response = httpx.post(
-        "https://api.openai.com/v1/chat/completions",
-        headers={
-            "Authorization": f"Bearer {OPENAI_API_KEY}",
-            "Content-Type": "application/json",
-        },
-        json=payload,
-        timeout=30,
     )
 
-    response.raise_for_status()
-
-    return response.json()["choices"][0]["message"]["content"]
+    return resposta.choices[0].message.content

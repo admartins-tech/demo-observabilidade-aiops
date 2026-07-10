@@ -4,7 +4,7 @@ groups:
     rules:
 
       - alert: FluxoClienteDegradado
-        expr: otel_cliente_fluxo_degradado_total > 0
+        expr: increase(otel_cliente_fluxo_degradado_total[1m]) > 0
         for: 10s
         labels:
           severity: critical
@@ -14,7 +14,7 @@ groups:
           description: "O fluxo de contratação apresentou degradação."
 
       - alert: ApiErrosDetectados
-        expr: otel_api_erros_total > 0
+        expr: increase(otel_api_erros_total[1m]) > 0
         for: 10s
         labels:
           severity: warning

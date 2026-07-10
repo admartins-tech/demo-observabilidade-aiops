@@ -15,6 +15,7 @@ from opentelemetry._logs import set_logger_provider
 from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
 from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
 from opentelemetry.exporter.otlp.proto.grpc._log_exporter import OTLPLogExporter
+from aiops_service import analisar_incidente
 
 # ─────────────────────────────────────────────
 # Recurso compartilhado entre sinais
@@ -193,6 +194,22 @@ def fluxo_cliente(degradado: bool = False):
                 span.set_attribute("aiops.sinal", "erro+latencia")
                 span.set_attribute("aiops.recomendacao", "acionar-mini-agente")
                 span.set_attribute("fluxo.latencia_ms", latencia)
+                contexto = {
+                    "fluxo": "contratacao-plano",
+                    "status": "degradado",
+                    "latencia_ms": round(latencia, 2),
+                    "erro_detectado": True,
+                    "metricas": [
+                        "cliente.fluxo.degradado.total",
+                        "api.erros.total",
+                        "api.latencia.ms",
+                    ],
+                    "log_relevante": (
+                        "AIOPS_SIGNAL: Degradação detectada no fluxo crítico de contratação de plano"
+                    ),
+                }
+
+                resultado_aiops = analisar_incidente(contexto)
 
                 return {
                     "status": "degradado",
@@ -205,7 +222,7 @@ def fluxo_cliente(degradado: bool = False):
                         "log: AIOPS_SIGNAL",
                         "trace: fluxo-cliente-telecom",
                     ],
-                    "aiops_hint": "Executar mini agente para classificar incidente e recomendar ação",
+                    "analise_ia": resultado_aiops["relatorio"],
                 }
 
             time.sleep(0.08)

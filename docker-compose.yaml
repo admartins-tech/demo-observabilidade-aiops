@@ -11,6 +11,8 @@ services:
     environment:
       OTEL_SERVICE_NAME: api-observabilidade
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
     depends_on:
       otel-collector:
         condition: service_started
@@ -26,30 +28,30 @@ services:
     volumes:
       - ./otel-collector-config.yaml:/etc/otel/config.yaml:ro
     ports:
-      - "4317:4317"    # OTLP gRPC
-      - "4318:4318"    # OTLP HTTP
-      - "8888:8888"    # Métricas internas do coletor
-      - "8889:8889"    # Prometheus scrape endpoint
-      - "13133:13133"  # Health check
-      - "55679:55679"  # zPages (debug)
+      - "4317:4317"
+      - "4318:4318"
+      - "8888:8888"
+      - "8889:8889"
+      - "13133:13133"
+      - "55679:55679"
     networks:
       - observabilidade
     restart: unless-stopped
 
-  # ── 3. Jaeger (visualização de traces) ──────────────────────
+  # ── 3. Jaeger ────────────────────────────────────────────────
   jaeger:
     image: jaegertracing/all-in-one:1.57
     container_name: jaeger
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
     ports:
-      - "16686:16686"  # UI
-      - "14250:14250"  # gRPC
+      - "16686:16686"
+      - "14250:14250"
     networks:
       - observabilidade
     restart: unless-stopped
 
-  # ── 4. Prometheus (coleta de métricas) ──────────────────────
+  # ── 4. Prometheus ────────────────────────────────────────────
   prometheus:
     image: prom/prometheus:v2.51.2
     container_name: prometheus
@@ -63,7 +65,7 @@ services:
       - observabilidade
     restart: unless-stopped
 
-  # ── 5. Alertmanager (roteamento de alertas) ────────────────
+  # ── 5. Alertmanager ──────────────────────────────────────────
   alertmanager:
     image: prom/alertmanager:v0.28.1
     container_name: alertmanager
@@ -83,7 +85,7 @@ services:
       - observabilidade
     restart: unless-stopped
 
-  # ── 6. Loki (armazenamento de logs) ─────────────────────────
+  # ── 6. Loki ──────────────────────────────────────────────────
   loki:
     image: grafana/loki:3.0.0
     container_name: loki
@@ -94,7 +96,7 @@ services:
       - observabilidade
     restart: unless-stopped
 
-  # ── 7. Grafana (dashboards unificados) ──────────────────────
+  # ── 7. Grafana ───────────────────────────────────────────────
   grafana:
     image: grafana/grafana:10.4.2
     container_name: grafana
